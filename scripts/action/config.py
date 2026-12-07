@@ -25,6 +25,7 @@ SUPPRESSION_SOURCES: tuple[str, str] = (COMMIT_SOURCE, DESCRIPTION_SOURCE)
 # flag, config file or tag, an unreadable file. 1 means only a violation.
 RUN_FAILED: int = 2
 DEFAULT_ANNOTATIONS_LIMIT: int = 50
+ZERO_SHA: str = "0" * 40
 
 
 class Failure(Exception):
@@ -147,3 +148,11 @@ def dict_field(obj: JsonObject, key: str) -> JsonObject:
 def event_pull_request(payload: JsonObject) -> JsonObject:
     """Return the `pull_request` object from an event payload, or `{}` if absent."""
     return dict_field(payload, "pull_request")
+
+
+def push_before_sha(payload: JsonObject) -> str | None:
+    """Return the non-zero, non-option `before` SHA from a push payload, or `None`."""
+    before = payload.get("before") or ""
+    if not isinstance(before, str) or not before or before == ZERO_SHA or before.startswith("-"):
+        return None
+    return before

@@ -8,9 +8,8 @@ import sys
 import tempfile
 from typing import IO
 
-from action.config import Failure, JsonObject, env, scalar, split_list
-
-ZERO_SHA: str = "0" * 40
+from action.config import Failure, JsonObject, env, push_before_sha, scalar, split_list
+from action.git_fetch import git_local_env
 
 _LIST_INPUT_FLAGS: tuple[tuple[str, str], ...] = (
     ("-E", "INPUT_EXTENSIONS"),
@@ -46,11 +45,12 @@ def push_base(event_name: str, payload: JsonObject) -> str | None:
     """
     if event_name != "push":
         return None
-    before = payload.get("before") or ""
-    if not isinstance(before, str) or not before or before == ZERO_SHA or before.startswith("-"):
+    before = push_before_sha(payload)
+    if not before:
         return None
     present = subprocess.run(
         ["git", "cat-file", "-e", "%s^{commit}" % before],
+        env=git_local_env(),
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -119,6 +119,7 @@ def head_commit_diff(current_sha: str) -> list[str]:
     """
     parent = subprocess.run(
         ["git", "rev-parse", "--verify", "--quiet", "%s^1" % current_sha],
+        env=git_local_env(),
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
     )
@@ -166,9 +167,14 @@ def diff_command(event_name: str, before: str | None, current_sha: str) -> list[
     return command
 
 
-def _capture_diff(command: list[str], diff_file: IO[bytes], only_changed: bool) -> None:
+def _capture_diff(
+    command: list[str],
+    diff_file: IO[bytes],
+    only_changed: bool,
+    git_env: dict[str, str] | None = None,
+) -> None:
     """Run `command`, write its patch into `diff_file`, and rewind to byte 0."""
-    git = subprocess.run(command, stdout=diff_file, stderr=None)
+    git = subprocess.run(command, stdout=diff_file, stderr=None, env=git_env)
     # Checked before blockwatch runs, not after: a git that dies partway
     # leaves a shorter but well-formed patch, which would pass as a
     # clean run over changes nobody read. Its own error is already in
@@ -202,7 +208,10 @@ def _invoke_blockwatch(args: list[str], stdin_file: IO[bytes] | None = None) -> 
 
 
 def run_blockwatch(
-    command: list[str] | None, args: list[str], only_changed: bool
+    command: list[str] | None,
+    args: list[str],
+    only_changed: bool,
+    git_env: dict[str, str] | None = None,
 ) -> tuple[int, str]:
     """Run blockwatch, returning its exit code and its captured diagnostics.
 
@@ -220,7 +229,7 @@ def run_blockwatch(
         return _invoke_blockwatch(args)
 
     with tempfile.TemporaryFile() as diff:
-        _capture_diff(command, diff, only_changed)
+        _capture_diff(command, diff, only_changed, git_env)
         sys.stdout.flush()
         flags = ["--diff"] + (["--only-changed"] if only_changed else [])
         return _invoke_blockwatch(flags + args, stdin_file=diff)

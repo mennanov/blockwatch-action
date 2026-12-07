@@ -14,6 +14,12 @@ Self-hosted runners require:
 - Network access to `github.com` and `crates.io`
 - Writable `CARGO_HOME` or `CARGO_INSTALL_ROOT`
 
+## Checkout and git history
+
+The action checks out only the triggering ref (`fetch-depth: 1`, `persist-credentials: false`) and fetches only the base ref and commit history required for the current event (using `--filter=tree:0` where supported, with an automatic non-filtered fallback for older git clients). Any HTTP credentials needed for private repositories are passed ephemerally via `GIT_CONFIG_PARAMETERS` during git fetch/diff and are never written to `.git/config`.
+
+Because the workspace is left shallow or configured as a treeless partial clone without persisted credentials, later steps in the same job that need full git history or historical blobs (such as `git log -p` or checking out older commits on a private repository) should run their own `actions/checkout`.
+
 ## Pinning and supply chain
 
 The `@v1` tag moves with each release; pin to an exact release tag or a full commit SHA for reproducible runs.
