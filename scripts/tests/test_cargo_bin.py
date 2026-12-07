@@ -19,10 +19,15 @@ def _run_cargo_bin(
     *,
     cargo_bin: str | None,
     workspace: str | None,
-    runner_os: str = "Linux",
+    runner_os: str | None = "Linux",
     cwd: str | None = None,
-) -> subprocess.CompletedProcess[str]:
-    env = {"PATH": os.environ.get("PATH", ""), "RUNNER_OS": runner_os}
+) -> subprocess.CompletedProcess[bytes]:
+    env: dict[str, str] = {"PATH": os.environ.get("PATH", "")}
+    system_root = os.environ.get("SYSTEMROOT")
+    if system_root is not None:
+        env["SYSTEMROOT"] = system_root
+    if runner_os is not None:
+        env["RUNNER_OS"] = runner_os
     if cargo_bin is not None:
         env["CARGO_BIN"] = cargo_bin
     if workspace is not None:
@@ -32,7 +37,6 @@ def _run_cargo_bin(
         cwd=cwd,
         env=env,
         capture_output=True,
-        text=True,
     )
 
 
@@ -44,7 +48,7 @@ class CargoBinPathHashTest(unittest.TestCase):
         *,
         cargo_bin: str,
         workspace: str | None,
-        runner_os: str = "Linux",
+        runner_os: str | None = "Linux",
         cwd: str | None = None,
     ) -> str:
         proc = _run_cargo_bin(
@@ -53,8 +57,9 @@ class CargoBinPathHashTest(unittest.TestCase):
             runner_os=runner_os,
             cwd=cwd,
         )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        value = proc.stdout.strip()
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", errors="replace"))
+        self.assertNotIn(b"\r", proc.stdout)
+        value = proc.stdout.decode("ascii").rstrip("\n")
         self.assertRegex(value, HEX_HASH_RE)
         return value
 
@@ -134,14 +139,29 @@ class CargoBinPathHashTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = os.path.realpath(tmp)
             cargo_bin = os.path.join(os.path.dirname(workspace), ".cargo", "bin")
-            from_cwd = self._path_hash(cargo_bin=cargo_bin, workspace=None, cwd=workspace)
-            from_env = self._path_hash(cargo_bin=cargo_bin, workspace=workspace, cwd=workspace)
+            from_cwd = self._path_hash(
+                cargo_bin=cargo_bin,
+                workspace=None,
+                runner_os=None,
+                cwd=workspace,
+            )
+            from_env = self._path_hash(
+                cargo_bin=cargo_bin,
+                workspace=workspace,
+                runner_os=None,
+                cwd=workspace,
+            )
             self.assertEqual(from_cwd, from_env)
 
     def test_windows_cross_drive_vs_same_drive(self) -> None:
         """Windows cross-drive paths share a hash while same-drive depths stay isolated."""
         cross_shallow = self._path_hash(
             cargo_bin="C:/Users/runneradmin/.cargo/bin",
+            workspace=r"D:\a\repo\repo",
+            runner_os="Windows",
+        )
+        cross_backslashes = self._path_hash(
+            cargo_bin=r"C:\Users\runneradmin\.cargo\bin",
             workspace=r"D:\a\repo\repo",
             runner_os="Windows",
         )
@@ -155,12 +175,30 @@ class CargoBinPathHashTest(unittest.TestCase):
             workspace=r"C:\work\repo\repo",
             runner_os="Windows",
         )
+        same_drive_backslashes = self._path_hash(
+            cargo_bin=r"C:\Users\runneradmin\.cargo\bin",
+            workspace=r"C:\work\repo\repo",
+            runner_os="Windows",
+        )
         same_drive_deep = self._path_hash(
             cargo_bin="C:/Users/runneradmin/.cargo/bin",
             workspace=r"C:\actions-runner\_work\repo\repo",
             runner_os="Windows",
         )
+        driveless_rooted = self._path_hash(
+            cargo_bin=r"\cargo\bin",
+            workspace=r"D:\a\repo\repo",
+            runner_os="Windows",
+        )
+        explicit_rooted = self._path_hash(
+            cargo_bin=r"D:\cargo\bin",
+            workspace=r"D:\a\repo\repo",
+            runner_os="Windows",
+        )
+        self.assertEqual(cross_shallow, cross_backslashes)
         self.assertEqual(cross_shallow, cross_deep)
+        self.assertEqual(same_drive_shallow, same_drive_backslashes)
+        self.assertEqual(driveless_rooted, explicit_rooted)
         self.assertNotEqual(cross_shallow, same_drive_shallow)
         self.assertNotEqual(same_drive_shallow, same_drive_deep)
 
@@ -172,7 +210,7 @@ class CargoBinPathHashTest(unittest.TestCase):
                 workspace="/home/runner/work/repo/repo",
             )
             self.assertNotEqual(proc.returncode, 0)
-            self.assertIn("CARGO_BIN", proc.stderr)
+            self.assertIn(b"CARGO_BIN", proc.stderr)
 
     def test_action_yml_cache_key_includes_path_hash(self) -> None:
         """action.yml keys the blockwatch binary cache on steps.cargo-bin.outputs.path-hash."""

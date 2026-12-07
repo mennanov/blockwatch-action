@@ -28,8 +28,7 @@ PATH_HASH_LENGTH: int = 12
 def cache_relative_path(cargo_bin: str, workspace: str, *, is_windows: bool) -> str:
     """Return the workspace-relative path `actions/cache` stores in its archive."""
     path_mod = ntpath if is_windows else posixpath
-    target = cargo_bin if path_mod.isabs(cargo_bin) else path_mod.join(workspace, cargo_bin)
-    normalized_target = path_mod.normpath(target)
+    normalized_target = path_mod.normpath(path_mod.join(workspace, cargo_bin))
     normalized_workspace = path_mod.normpath(workspace)
     try:
         relative = path_mod.relpath(normalized_target, normalized_workspace)
@@ -50,7 +49,11 @@ def main() -> int:
     runner_os = os.environ.get("RUNNER_OS", "")
     is_windows = runner_os == "Windows" or (not runner_os and os.name == "nt")
     relative = cache_relative_path(cargo_bin, workspace, is_windows=is_windows)
-    print(hashlib.sha256(relative.encode("utf-8")).hexdigest()[:PATH_HASH_LENGTH])
+    digest = hashlib.sha256(relative.encode("utf-8")).hexdigest()[:PATH_HASH_LENGTH]
+    # Emit LF-only bytes so Git Bash command substitution on Windows does not
+    # capture a trailing CR from native python.exe's CRLF text-mode newlines.
+    sys.stdout.buffer.write((digest + "\n").encode("ascii"))
+    sys.stdout.buffer.flush()
     return 0
 
 
