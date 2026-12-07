@@ -139,10 +139,11 @@ def collect_commit_suppressions(
     before: str | None,
     current_sha: str,
     read_commits: bool,
+    git_env: dict[str, str] | None = None,
 ) -> tuple[list[SuppressionDirective], str | None]:
     """Collect commit-message suppression directives and blockwatch input when enabled."""
     command = git_log_command(event_name, before, current_sha)
-    log = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    log = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env)
     if log.returncode != 0:
         detail = log.stderr.decode("utf-8", "replace").strip()
         suffix = ": %s" % detail if detail else ""
@@ -222,6 +223,7 @@ def write_suppression_file(
     current_sha: str,
     read_commits: bool,
     read_description: bool,
+    git_env: dict[str, str] | None = None,
 ) -> SuppressionCollection:
     """Collect the commit messages, and any description, into one file.
 
@@ -236,7 +238,7 @@ def write_suppression_file(
     nobody can suppress a violation with a line in a message or description.
     """
     directives, commit_text = collect_commit_suppressions(
-        event_name, before, current_sha, read_commits
+        event_name, before, current_sha, read_commits, git_env
     )
     sources = [commit_text] if commit_text is not None else []
 

@@ -26,6 +26,7 @@ from action.config import (
     read_config,
 )
 from action.diagnostics import classify_violations, parse_diagnostics
+from action.git_fetch import ensure_git_history, git_auth_env
 from action.github_api import pull_request_links, sync_pull_request_comment
 from action.reporting import (
     COMMENT_MARKER,
@@ -119,9 +120,12 @@ def main() -> int:
     payload = event_payload()
     event_name = env("GITHUB_EVENT_NAME")
     current_sha = env("GITHUB_SHA")
-    before = push_base(event_name, payload)
+    git_env = git_auth_env() if event_name in ("pull_request", "push") else None
 
     try:
+        if git_env is not None:
+            ensure_git_history(event_name, payload, current_sha, git_env)
+        before = push_base(event_name, payload)
         with write_suppression_file(
             event_name,
             payload,
@@ -129,11 +133,12 @@ def main() -> int:
             current_sha,
             config.suppress_from_commits,
             config.suppress_from_description,
+            git_env,
         ) as collection:
             emit_outputs_safely(collection.directives)
             command = diff_command(event_name, before, current_sha)
             status, diagnostics = run_blockwatch(
-                command, blockwatch_args(collection.file_path), config.only_changed
+                command, blockwatch_args(collection.file_path), config.only_changed, git_env
             )
             sys.stdout.flush()
             sys.stderr.write(diagnostics)

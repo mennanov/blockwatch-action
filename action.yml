@@ -106,12 +106,12 @@ runs:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        # The diff commands below name revisions that predate the checkout (a PR
-        # base, the tip before a push). A default depth-1 clone contains none of
-        # them, and the diff fails to resolve.
-        fetch-depth: 0
-        # The action only runs local git commands, so no credentials need to be
-        # persisted on disk.
+        # Shallow checkout of only the triggering ref. Step 7 fetches only the
+        # base ref and commit history required by the current event (avoiding
+        # unrelated branches, tags, and historical blobs).
+        fetch-depth: 1
+        # Keep credentials out of .git/config on disk; step 7 passes GH_TOKEN
+        # ephemerally via GIT_CONFIG_PARAMETERS only to git fetch/diff.
         persist-credentials: false
 
     - name: Resolve cargo bin directory
@@ -267,10 +267,13 @@ runs:
         INPUT_SUMMARY: ${{ inputs.summary }}
         INPUT_COMMENT: ${{ inputs.comment }}
         INPUT_DIFF_PATHSPEC: ${{ inputs.diff_pathspec }}
-        # Used for one thing only: reading the pull request description as it
-        # reads now, rather than as the event payload froze it when the run was
-        # created. A fork's token is read-only and a workflow may restrict it
-        # further; either way the script falls back to the payload.
+        # Passed to step 7 for:
+        # 1. Ephemeral git HTTP authentication (via GIT_CONFIG_PARAMETERS, never
+        #    written to .git/config) when fetching targeted base/commit history
+        #    and diff blobs on private repositories.
+        # 2. Reading the live pull request description and syncing sticky PR
+        #    suppression comments. A fork's token is read-only and a workflow
+        #    may restrict it further; API calls fall back or skip cleanly.
         #
         # The description itself is read from GITHUB_EVENT_PATH, so it needs no
         # variable of its own and never passes through an expression.
