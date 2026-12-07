@@ -8,6 +8,7 @@ A single **composite GitHub Action** ([action.yml](action.yml)) with no build st
 
 - [`action.yml`](action.yml) — inputs, outputs, and the 6 install/cache steps plus a minimal step-7 wrapper.
 - [`scripts/run.py`](scripts/run.py) — thin step-7 entrypoint backed by focused modules in [`scripts/action/`](scripts/action/):
+  - `cargo_bin.py` — step-2 helper hashing `relpath(CARGO_BIN, GITHUB_WORKSPACE)` into the binary cache key.
   - `config.py` — env/input parsing (`ActionConfig`, `DEFAULT_ANNOTATIONS_LIMIT`), `GITHUB_EVENT_PATH` loading.
   - `git_fetch.py` — targeted shallow/treeless git history fetching and ephemeral `GIT_CONFIG_PARAMETERS` auth.
   - `runner.py` — per-event diff command selection, CLI arg assembly, and `blockwatch` execution.
@@ -15,7 +16,7 @@ A single **composite GitHub Action** ([action.yml](action.yml)) with no build st
   - `diagnostics.py` — JSON/SARIF parsing, `Violation` classification, inclusive GitHub `endColumn` conversion.
   - `github_api.py` — live PR description fetch and sticky PR suppression comment sync.
   - `reporting.py` — GitHub annotations, job summary tables, sticky comment rendering, and `GITHUB_OUTPUT` writing.
-- [`scripts/tests/`](scripts/tests/) — black-box `unittest` suite (`test_core.py`, `test_git_fetch.py`, `test_suppressions.py`, `test_pr_api.py`, `harness.py`, parallel `load_tests` in `__init__.py`).
+- [`scripts/tests/`](scripts/tests/) — black-box `unittest` suite (`test_cargo_bin.py`, `test_core.py`, `test_git_fetch.py`, `test_suppressions.py`, `test_pr_api.py`, `harness.py`, parallel `load_tests` in `__init__.py`).
 - [`blockwatch.toml`](blockwatch.toml) — `blockwatch` sync rules tying code/config/docs together.
 - Documentation — [`README.md`](README.md) (quick start + inputs/outputs), [`docs/`](docs/), and [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -60,7 +61,7 @@ act push -W .github/workflows/local-test.yml -e /tmp/push.json
 - **Never inline logic into `action.yml` `run:`**: Any `run:` block containing `${{ }}` hits GitHub's 21,000-character template limit and injects untrusted values (such as PR descriptions) into shell code. Pass inputs via `INPUT_*` env vars and read event payloads from `GITHUB_EVENT_PATH`.
 - **SHA-pinned nested actions**: Every `uses:` in `action.yml` (`pinned-actions` block) must use a full commit SHA with `# vX.Y.Z`, never a moving `@v...` tag. Resolve SHAs with `gh api repos/OWNER/REPO/commits/TAG --jq .sha` and verify the commit lives on the upstream default branch.
 - **Two-place `cargo-binstall` pin**: `binstall-ref` and `binstall-input` in `action.yml` must match (enforced by `same-as`). Dependabot bumps only the ref/comment, so update `version:` to match on Dependabot PRs.
-- **Keep install/cache guards intact**: Step 1 uses `fetch-depth: 1` with `persist-credentials: false` (targeted base/commit history is fetched ephemerally by `git_fetch.py`); step 2 must append `$CARGO_BIN` to `GITHUB_PATH` unconditionally (cache hits skip install steps) without falling back on unwritable paths; step 4 keys cache on `runner.os` + `runner.arch`; step 6 must keep `--disable-strategies compile,quick-install` and `--only-signed` (requires `blockwatch >= 0.18.1`) plus `GITHUB_TOKEN` to avoid anonymous API rate limits.
+- **Keep install/cache guards intact**: Step 1 uses `fetch-depth: 1` with `persist-credentials: false` (targeted base/commit history is fetched ephemerally by `git_fetch.py`); step 2 must append `$CARGO_BIN` to `GITHUB_PATH` unconditionally (cache hits skip install steps) without falling back on unwritable paths and emit `path-hash` via `cargo_bin.py`; step 4 keys cache on `runner.os` + `runner.arch` + `steps.cargo-bin.outputs.path-hash`; step 6 must keep `--disable-strategies compile,quick-install` and `--only-signed` (requires `blockwatch >= 0.18.1`) plus `GITHUB_TOKEN` to avoid anonymous API rate limits.
 - **Runner floor sync**: When bumping pinned action versions or `blockwatch`, check [docs/runners-and-security.md](docs/runners-and-security.md) for runner/glibc/tool minimum updates.
 
 ### Runtime (`scripts/run.py` & `scripts/action/`)

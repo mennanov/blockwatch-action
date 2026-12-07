@@ -135,7 +135,18 @@ runs:
         if [[ "$RUNNER_OS" == "Windows" ]] && command -v cygpath >/dev/null; then
           CARGO_BIN="$(cygpath -m "$CARGO_BIN")"
         fi
+        # Git Bash on the Windows runners does not always expose `python3`.
+        if command -v python3 >/dev/null 2>&1; then
+          PYTHON=python3
+        else
+          PYTHON=python
+        fi
+        # actions/cache stores paths outside $GITHUB_WORKSPACE relative to it
+        # (`tar -P -C $GITHUB_WORKSPACE`), so two runners with the same CARGO_BIN
+        # but different workspace depths or prefixes produce incompatible archives.
+        PATH_HASH="$(CARGO_BIN="$CARGO_BIN" "$PYTHON" "$GITHUB_ACTION_PATH/scripts/action/cargo_bin.py")"
         echo "dir=$CARGO_BIN" >> "$GITHUB_OUTPUT"
+        echo "path-hash=$PATH_HASH" >> "$GITHUB_OUTPUT"
         # PATH is set unconditionally, including on a cache hit that skips both
         # install steps. A runner with no preinstalled Rust has never seen this
         # directory, so a restored binary would otherwise be unreachable.
@@ -161,9 +172,12 @@ runs:
           ${{ steps.cargo-bin.outputs.dir }}/blockwatch
           ${{ steps.cargo-bin.outputs.dir }}/blockwatch.exe
         # One cache is shared by every runner in a repository, so the key has to
-        # name the platform. Without runner.arch, a repository with a mixed fleet
-        # lets an arm64 runner restore the x86_64 binary another one saved.
-        key: ${{ runner.os }}-${{ runner.arch }}-blockwatch-${{ steps.blockwatch-version.outputs.version }}
+        # name the platform and the workspace-relative path hash. Without
+        # runner.arch, a mixed fleet lets an arm64 runner restore an x86_64
+        # binary; without path-hash, runners whose $GITHUB_WORKSPACE depth or
+        # prefix differs collide on an archive whose `../` traversal targets the
+        # wrong directory on restore.
+        key: ${{ runner.os }}-${{ runner.arch }}-blockwatch-${{ steps.blockwatch-version.outputs.version }}-${{ steps.cargo-bin.outputs.path-hash }}
 
     - name: Install cargo-binstall
       if: steps.cache-blockwatch.outputs.cache-hit != 'true'
