@@ -161,7 +161,7 @@ runs:
       # a stale key would serve the old binary under the new version's name.
       # The test suite (`scripts/tests/`) reads it from here too, and refuses to
       # run against a blockwatch of any other version.
-      run: echo "version=0.23.1" >> "$GITHUB_OUTPUT"
+      run: echo "version=0.23.2" >> "$GITHUB_OUTPUT"
       shell: bash
 
     - name: Cache blockwatch binary
