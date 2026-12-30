@@ -16,7 +16,7 @@ jobs:
   blockwatch:
     runs-on: ubuntu-latest
     steps:
-      - uses: mennanov/blockwatch-action@v1.2.11
+      - uses: mennanov/blockwatch-action@v1.2.12
 ```
 <!-- </block> -->
 
