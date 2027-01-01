@@ -8,13 +8,13 @@ workflows:
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
-        - 'cargo-bins/cargo-binstall@4b6fa09d0d1ef9740a0c332e31b9ae336f97efa0'
+        - 'cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222'
         - 'pre-commit/action@v3.0.1'
     '.github/workflows/local-test.yml':
         - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'actions/checkout@v7.0.1'
-        - 'cargo-bins/cargo-binstall@4b6fa09d0d1ef9740a0c332e31b9ae336f97efa0'
+        - 'cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
 dependencies:
@@ -43,9 +43,9 @@ dependencies:
         commit: 'sha1-6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'
         owner_id: 44036562
         repo_id: 192625525
-    'cargo-bins/cargo-binstall@4b6fa09d0d1ef9740a0c332e31b9ae336f97efa0':
-        ref: 'v1.28.0'
-        commit: 'sha1-4b6fa09d0d1ef9740a0c332e31b9ae336f97efa0'
+    'cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222':
+        ref: 'v1.31.0'
+        commit: 'sha1-7798e8ee46eeeed4ee36147331e6e758adb40222'
         owner_id: 110581826
         repo_id: 321270638
     'pre-commit/action@v3.0.1':
