@@ -187,16 +187,17 @@ runs:
       with:
         # Two independent pins are required. The `uses:` ref above fixes the
         # action and the install script it runs; this input fixes the executable
-        # that script downloads. Omitting it is not a looser pin but a different
-        # one — the script then pulls from releases/latest, so any new
-        # cargo-binstall release reaches every consumer of this action, and only
-        # on a cache miss, making the breakage intermittent and hard to trace.
+        # that script downloads. Omitting it loosens the pin: the script then
+        # tries the action's own version, but falls back to releases/latest when
+        # that download fails, so an untested cargo-binstall could reach consumers
+        # of this action, and only on a cache miss, making the breakage
+        # intermittent and hard to trace.
         #
         # Dependabot updates the ref and its comment but has no way to see this
         # input, so the two have to be re-synced by hand. The same-as blocks fail
         # its pull request until they are.
         # <block name="binstall-input" same-as=":binstall-ref" same-as-pattern="version: 'v(?P<value>\d+\.\d+\.\d+)'">
-        version: 'v1.28.0'
+        version: 'v1.31.0'
         # </block>
 
     - name: Install blockwatch

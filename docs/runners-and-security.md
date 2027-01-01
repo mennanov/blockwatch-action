@@ -10,6 +10,7 @@ Self-hosted runners require:
 - **git 2.18+**
 - **bash** (Git Bash on Windows)
 - **curl**, plus **tar** (Linux) or **unzip** (macOS/Windows)
+- **GitHub CLI (`gh`) 2.51+**, only if `gh` is installed: on github.com it is used to verify the `cargo-binstall` download, and an older version fails the install
 - **Python 3.7+**, as `python3` or `python` on `PATH` (the action's logic runs in Python)
 - Network access to `github.com` and `crates.io`
 - Writable `CARGO_HOME` or `CARGO_INSTALL_ROOT`
@@ -29,5 +30,5 @@ Every action this one calls is pinned by commit SHA, so a SHA pin here fixes all
 Three gaps remain:
 
 1. The signature fixes who signed the binary, not its exact bytes.
-2. The `cargo-binstall` executable is downloaded by version and not checksum-verified.
+2. The `cargo-binstall` executable is downloaded by version, and its GitHub attestation is verified only on github.com runners that have `gh` installed. Elsewhere the install continues with a warning.
 3. A binary restored from the GitHub Actions cache runs without re-verifying its signature.
